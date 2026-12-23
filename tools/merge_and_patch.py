@@ -204,6 +204,12 @@ def apply_patches():
           lambda s: s.replace("*GetCPUInformation()", "GetCPUInformation()"),
           "reliabletimer GetCPUInformation")
 
+    # tier1/snappy.cpp: CS:GO uses a Min() macro from its own headers that CS:SO
+    # base lacks -> C3861. Replace with std::min (already included <algorithm>).
+    patch(os.path.join(HY, "tier1", "snappy.cpp"),
+          lambda s: re.sub(r"\bMin\(", "(std::min)(", s),
+          "snappy.cpp Min -> std::min")
+
     # tier1/ilocalize.cpp: CS:GO calls StringFuncs<T>::NullDebugString(), but
     # StringFuncs only defines EmptyString(). Use EmptyString() for NULL params.
     patch(os.path.join(HY, "tier1", "ilocalize.cpp"),

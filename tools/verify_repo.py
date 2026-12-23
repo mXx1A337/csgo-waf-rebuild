@@ -21,6 +21,7 @@ for rel in [
     "tools/test_tier0.py",
     "tools/test_etw.py",
     "tools/test_strtools.py",
+    "tools/test_snappy.py",
     "waf/client/wscript",
     "waf/client/cstrike15_sources.txt",
     "waf/server/wscript",
@@ -34,7 +35,7 @@ for rel in [
 
 print("=== python syntax ===")
 for rel in ["tools/merge_and_patch.py", "tools/gen_source_lists.py",
-            "tools/gen_workflow.py", "tools/pack.py", "tools/test_merge.py", "tools/test_basetypes.py", "tools/test_tier0.py", "tools/test_etw.py", "tools/test_strtools.py", "backend/master_server.py",
+            "tools/gen_workflow.py", "tools/pack.py", "tools/test_merge.py", "tools/test_basetypes.py", "tools/test_tier0.py", "tools/test_etw.py", "tools/test_strtools.py", "tools/test_snappy.py", "backend/master_server.py",
             "waf/client/wscript", "waf/server/wscript"]:
     p = os.path.join(ROOT, rel.replace("/", os.sep))
     try:
