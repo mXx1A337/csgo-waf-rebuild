@@ -251,11 +251,19 @@ def apply_patches():
         return s
     patch(os.path.join(HY, "tier0", "wscript"), _tier0_sources, "tier0.wscript source list")
 
-    # top wscript: bz2 optional
-    patch(os.path.join(HY, "wscript"),
-          lambda s: s.replace("conf.check_cc(lib='bz2', mandatory=True)",
-                              "conf.check_cc(lib='bz2', mandatory=False)"),
-          "wscript bz2")
+    # top wscript: bz2 optional + NO_MALLOC_OVERRIDE
+    def _top_wscript(s):
+        s = s.replace("conf.check_cc(lib='bz2', mandatory=True)",
+                      "conf.check_cc(lib='bz2', mandatory=False)")
+        # CS:GO's memoverride.cpp overrides CRT malloc/free with VS2013-era
+        # _malloc_dbg/_expand signatures that clash with modern MSVC UCRT.
+        # NO_MALLOC_OVERRIDE skips that whole block (the switch CS:SO already
+        # had commented out in wscript).
+        if "conf.define('NO_MALLOC_OVERRIDE', 1)" not in s:
+            s = s.replace("#\t\tconf.define('NO_MALLOC_OVERRIDE', 1)",
+                          "\t\tconf.define('NO_MALLOC_OVERRIDE', 1)")
+        return s
+    patch(os.path.join(HY, "wscript"), _top_wscript, "wscript bz2 + NO_MALLOC_OVERRIDE")
 
     # optional: point the engine at our own master server (cross-play backend).
     # Set CSGO_MASTER_SERVER="ip:port" to override the hardcoded Valve masters.
@@ -269,6 +277,30 @@ def apply_patches():
                            s, count=1, flags=_re.S)
         patch(os.path.join(HY, "engine", "masterserver.cpp"), _master,
               f"master server -> {master}")
+
+    # optional: enable our self-written Steam backend (CSGO_STEAM_BACKEND=1).
+    # Replaces stub_steam/steam_api.cpp with our implementation generated from
+    # public/steam headers, and removes DISABLE_STEAM from client/server wscript
+    # so the engine actually calls the Steam API. Off by default to keep the
+    # PC no-Steam build green while enabling incrementally.
+    if os.environ.get("CSGO_STEAM_BACKEND", "").strip() == "1":
+        backend = os.path.join(ROOT, "backend")
+        for f in ("steam_api_backend.cpp", "steam_impl_gen.cpp"):
+            src = os.path.join(backend, f)
+            dst = os.path.join(HY, "stub_steam", f)
+            if not os.path.isfile(src):
+                raise SystemExit(f"STEAM BACKEND FAILED: missing {src}")
+            shutil.copy2(src, dst)
+            log(f"installed steam backend: stub_steam/{f} ({os.path.getsize(dst)} bytes)")
+        patch(os.path.join(HY, "stub_steam", "wscript"),
+              lambda s: s.replace("'steam_api.cpp'",
+                                  "'steam_api_backend.cpp', 'steam_impl_gen.cpp'"),
+              "stub_steam.wscript -> steam backend")
+        for rel in ("game/client/wscript", "game/server/wscript"):
+            patch(os.path.join(HY, rel),
+                  lambda s: s.replace("DISABLE_STEAM=1", "DISABLE_STEAM=0"),
+                  f"{rel} enable Steam API")
+        log("CSGO_STEAM_BACKEND=1: self-written Steam backend enabled")
 
 
 if __name__ == "__main__":
