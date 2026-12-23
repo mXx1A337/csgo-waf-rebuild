@@ -1,0 +1,92 @@
+#! /usr/bin/env python
+# encoding: utf-8
+# Pure-waf server build: no vpc_parser. Source list is generated once from
+# server_cstrike15.vpc into cstrike15_sources.txt and checked in.
+
+from waflib import Utils
+import os
+
+top = '.'
+PROJECT_NAME = 'server'
+
+# Static defines/includes extracted once from CS:GO cstrike15 vpc.
+VP_DEFINES = [
+	'BOTS',
+	'CSTRIKE_DLL',
+	'USE_ECONOMY_FEATURES',
+]
+
+VP_INCLUDES = [
+	'../../game/shared/cstrike15/control',
+	'../../game/shared/cstrike15',
+	'.',
+	'./cstrike15',
+	'./cstrike15/bot',
+	'./cstrike15/bot/states',
+	'../../game/shared/cstrike15/bot',
+	'./cstrike15/hostage',
+	'./cstrike15/control',
+]
+
+def options(opt):
+	return
+
+def configure(conf):
+	game = conf.options.GAMES
+	conf.env.GAMES = game
+	conf.env.append_unique('DEFINES', ['DISABLE_STEAM=1'])
+
+def read_sources(bld):
+	# waf loads wscript via exec() with no __file__; use bld.path (waf Node).
+	node = bld.path.find_node('cstrike15_sources.txt')
+	srcs = []
+	if not node:
+		return srcs
+	for line in node.read(encoding='utf-8').splitlines():
+		s = line.strip().replace('\\', '/')
+		if not s or s.startswith('#'):
+			continue
+		if bld.path.find_node(s):
+			srcs.append(s)
+	return srcs
+
+def build(bld):
+	includes = [
+		'.',
+		'../shared',
+		'../../utils/common',
+		'../shared/econ',
+		'NextBot',
+		'../../common',
+		'../../public/tier0',
+		'../../public/tier1',
+		'../../public',
+	] + VP_INCLUDES
+
+	libs = ['tier0', 'particles', 'dmxloader', 'tier1', 'tier2', 'tier3',
+	        'mathlib', 'vstdlib', 'choreoobjects', 'steam_api']
+
+	install_path = bld.env.PREFIX
+	if bld.env.DEST_OS != 'android':
+		install_path += '/' + bld.env.GAMES + '/bin'
+
+	source = read_sources(bld) + ['../../public/tier0/memoverride.cpp']
+	if bld.env.DEST_OS == 'win32':
+		libs += ['USER32']
+
+	defines = list(VP_DEFINES)
+	if 'PROTECTED_THINGS_ENABLE' in defines:
+		defines.remove('PROTECTED_THINGS_ENABLE')
+
+	bld.shlib(
+		source   = source,
+		target   = PROJECT_NAME,
+		name     = PROJECT_NAME,
+		features = 'c cxx',
+		includes = includes,
+		defines  = defines,
+		install_path = install_path,
+		use      = libs,
+		subsystem = bld.env.MSVC_SUBSYSTEM,
+		idx      = bld.get_taskgen_count()
+	)
