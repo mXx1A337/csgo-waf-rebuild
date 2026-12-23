@@ -1,0 +1,19 @@
+# 云端 clone 的源码与产物，不入库
+/base/
+/csgo2019/
+/hybrid/
+/android-ndk-r10e/
+/clang+llvm-*/
+/Srceng-mod-launcher/
+
+# waf 构建产物
+*.o
+*.so
+*.dll
+*.exe
+*.pdb
+waf3-*/
+.lock-waf*
+
+# 日志
+*.log
